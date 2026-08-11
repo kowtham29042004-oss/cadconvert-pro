@@ -274,34 +274,78 @@ def is_vector_pdf(pdf_path: Path) -> bool:
 
 
 def extract_pdf_vectors(pdf_path: Path, scale: float, out_path: Path) -> dict:
+    """Extract native vector geometry from a CAD-exported PDF.
+
+    pdfplumber gives every object's y0/y1 already in bottom-left-origin
+    coordinate space (the same convention DXF uses), so no manual
+    top-to-bottom flip is needed — using page['top']/['bottom'] directly
+    (as an earlier version of this function did) silently mis-paired
+    coordinates. Straight lines, rectangles AND curves (many CAD/plot
+    exports draw circles, arcs, and symbols as curve paths rather than
+    dedicated circle objects) are all captured here; embedded text is
+    carried over too when the source PDF actually contains real text
+    objects rather than text converted to outlines.
+    """
     doc = ezdxf.new("R2010")
     msp = doc.modelspace()
     doc.layers.add("WALLS", color=7, dxfattribs={"lineweight": 50})
+    doc.layers.add("CURVES", color=5, dxfattribs={"lineweight": 35})
     doc.layers.add("ANNOTATIONS", color=3, dxfattribs={"lineweight": 13})
 
     line_count = 0
+    curve_count = 0
+    text_count = 0
+
     with pdfplumber.open(str(pdf_path)) as pdf:
         page = pdf.pages[0]
-        page_height = page.height
+
         for ln in page.lines:
-            x1, y1 = ln["x0"], page_height - ln["top"]
-            x2, y2 = ln["x1"], page_height - ln["bottom"]
-            msp.add_line(
-                (x1 * scale, y1 * scale),
-                (x2 * scale, y2 * scale),
-                dxfattribs={"layer": "WALLS"},
-            )
+            p1 = (ln["x0"] * scale, ln["y0"] * scale)
+            p2 = (ln["x1"] * scale, ln["y1"] * scale)
+            msp.add_line(p1, p2, dxfattribs={"layer": "WALLS"})
             line_count += 1
+
         for rect in page.rects:
-            x0, top, x1, bottom = rect["x0"], rect["top"], rect["x1"], rect["bottom"]
-            y0, y1 = page_height - top, page_height - bottom
+            x0, x1, y0, y1 = rect["x0"], rect["x1"], rect["y0"], rect["y1"]
             pts = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
             pts = [(px * scale, py * scale) for px, py in pts]
             msp.add_lwpolyline(pts, dxfattribs={"layer": "WALLS"})
             line_count += 1
 
+        for curve in page.curves:
+            raw_pts = curve.get("pts") or []
+            if len(raw_pts) < 2:
+                continue
+            # Empirically verified against a real CAD-export PDF: unlike
+            # lines/rects (whose y0/y1 pdfplumber already gives in
+            # bottom-up space), curve.pts come back in top-down page
+            # space, so they need the page-height flip lines/rects don't.
+            pts = [(px * scale, (page.height - py) * scale) for (px, py) in raw_pts]
+            is_closed = bool(curve.get("fill")) or (raw_pts[0] == raw_pts[-1])
+            msp.add_lwpolyline(pts, close=is_closed, dxfattribs={"layer": "CURVES"})
+            curve_count += 1
+
+        for word in page.extract_words():
+            # baseline placed at the bottom of the word's bounding box,
+            # flipped into DXF space via page height (extract_words only
+            # gives top-down 'top'/'bottom', not y0/y1)
+            baseline_y = (page.height - word["bottom"]) * scale
+            text_height = max(word["bottom"] - word["top"], 4.0) * scale * 0.85
+            entity = msp.add_text(
+                word["text"],
+                dxfattribs={"layer": "ANNOTATIONS", "height": text_height},
+            )
+            entity.set_placement((word["x0"] * scale, baseline_y))
+            text_count += 1
+
     doc.saveas(str(out_path))
-    return {"lines": line_count, "circles": 0, "source": "vector-pdf"}
+    return {
+        "lines": line_count,
+        "circles": 0,
+        "curves": curve_count,
+        "text": text_count,
+        "source": "vector-pdf",
+    }
 
 
 def rasterize_pdf_page(pdf_path: Path, dpi: int = 200) -> np.ndarray:
