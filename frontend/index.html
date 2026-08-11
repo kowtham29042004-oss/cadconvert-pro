@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CAD Convert Pro — Image &amp; PDF to DXF/CAD</title>
+<meta name="description" content="Convert sketches, floor plans and PDF drawings into scale-accurate DXF/CAD files." />
+<!-- Self-contained: no external font requests, so the page renders instantly offline too -->
+<style>
+  :root{
+    --bg: #ffffff;
+    --surface: #f3fbf6;
+    --surface-2: #eaf7ef;
+    --border: #d7efe0;
+    --border-strong: #b9e4c8;
+    --green-900: #10281c;
+    --green-800: #163d29;
+    --green-700: #1e7a46;
+    --green-600: #269457;
+    --green-500: #37b06a;
+    --green-tint: #86d9a8;
+    --green-tint-light: #cdf0da;
+    --text: #16241c;
+    --text-muted: #5b7568;
+    --text-faint: #8aa398;
+    --error: #c0392b;
+    --error-bg: #fdecea;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow-sm: 0 1px 2px rgba(16,40,28,0.06);
+    --shadow-md: 0 8px 24px rgba(16,40,28,0.08);
+    --shadow-lg: 0 20px 48px rgba(16,40,28,0.12);
+    --font-display: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-body: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+
+  *{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; }
+  body{
+    margin:0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  img{ max-width:100%; display:block; }
+  a{ color: var(--green-700); }
+  button{ font-family: inherit; }
+
+  :focus-visible{
+    outline: 2.5px solid var(--green-600);
+    outline-offset: 2px;
+  }
+
+  .wrap{
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    position: sticky;
+    top:0;
+    z-index: 50;
+    background: rgba(255,255,255,0.86);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    height: 72px;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-family: var(--font-display);
+    font-weight:700;
+    font-size: 1.15rem;
+    color: var(--green-900);
+    text-decoration:none;
+  }
+  .brand-mark{
+    width: 34px; height:34px;
+    display:grid; place-items:center;
+    background: linear-gradient(155deg, var(--green-600), var(--green-800));
+    border-radius: 9px;
+    color:#fff;
+    box-shadow: var(--shadow-sm);
+  }
+  .navlinks{ display:flex; align-items:center; gap: 28px; }
+  .navlinks a{
+    color: var(--text-muted);
+    text-decoration:none;
+    font-size: 0.92rem;
+    font-weight:500;
+  }
+  .navlinks a:hover{ color: var(--green-800); }
+  .nav-cta{
+    background: var(--green-700);
+    color:#fff !important;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-weight:600 !important;
+    font-size: 0.88rem !important;
+    box-shadow: var(--shadow-sm);
+    transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .nav-cta:hover{ background: var(--green-800); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+
+  @media (max-width: 760px){
+    .navlinks a:not(.nav-cta){ display:none; }
+  }
+
+  /* ---------- Hero / blueprint signature ---------- */
+  .hero{
+    position: relative;
+    overflow:hidden;
+    padding: 76px 0 64px;
+    background:
+      radial-gradient(1100px 480px at 82% -10%, var(--surface-2), transparent 60%),
+      var(--bg);
+  }
+  .blueprint-grid{
+    position:absolute; inset:0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 42px 42px;
+    mask-image: radial-gradient(ellipse 60% 55% at 78% 20%, black 10%, transparent 72%);
+    opacity: 0.55;
+    pointer-events:none;
+  }
+  .hero-grid{
+    position:relative;
+    display:grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 56px;
+    align-items:center;
+  }
+  @media (max-width: 900px){
+    .hero-grid{ grid-template-columns: 1fr; }
+  }
+
+  .eyebrow{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    font-size: 0.78rem;
+    font-weight:600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--green-700);
+    background: var(--green-tint-light);
+    border: 1px solid var(--border-strong);
+    padding: 6px 12px;
+    border-radius: 999px;
+    margin-bottom: 20px;
+  }
+  .eyebrow .dot{ width:6px; height:6px; border-radius:50%; background: var(--green-500); }
+
+  h1{
+    font-family: var(--font-display);
+    font-size: clamp(2.1rem, 4.1vw, 3.15rem);
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    margin: 0 0 20px;
+    color: var(--green-900);
+  }
+  h1 .accent{ color: var(--green-600); }
+
+  .lede{
+    font-size: 1.08rem;
+    color: var(--text-muted);
+    max-width: 52ch;
+    margin: 0 0 30px;
+  }
+
+  .hero-stats{
+    display:flex;
+    gap: 28px;
+    flex-wrap:wrap;
+    margin-top: 8px;
+  }
+  .hero-stats div{ min-width: 120px; }
+  .hero-stats .num{
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight:700;
+    color: var(--green-800);
+  }
+  .hero-stats .lbl{
+    font-size: 0.8rem;
+    color: var(--text-faint);
+  }
+
+  /* animated wireframe plan svg */
+  .plan-svg{
+    width:100%;
+    height:auto;
+    filter: drop-shadow(0 22px 40px rgba(16,40,28,0.14));
+  }
+  .plan-svg .draw{
+    stroke-dasharray: 1400;
+    stroke-dashoffset: 1400;
+    animation: draw 3.2s ease forwards;
+  }
+  .plan-svg .draw.d2{ animation-delay: .25s; }
+  .plan-svg .draw.d3{ animation-delay: .5s; }
+  .plan-svg .pulse{ animation: pulse 2.4s ease-in-out infinite; transform-origin: center; }
+  @keyframes draw{ to{ stroke-dashoffset: 0; } }
+  @keyframes pulse{ 0%,100%{ opacity:.55; } 50%{ opacity:1; } }
+  @media (prefers-reduced-motion: reduce){
+    .plan-svg .draw{ animation:none; stroke-dashoffset:0; }
+    .plan-svg .pulse{ animation:none; opacity:1; }
+  }
+
+  /* ---------- Sections generic ---------- */
+  section{ padding: 64px 0; }
+  .section-head{ max-width: 640px; margin: 0 0 40px; }
+  .kicker{
+    font-size: 0.78rem;
+    font-weight:700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--green-600);
+    margin: 0 0 10px;
+  }
+  .section-head h2{
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    margin: 0 0 10px;
+    color: var(--green-900);
+  }
+  .section-head p{ color: var(--text-muted); margin:0; }
+
+  /* ---------- Converter panel ---------- */
+  #convert{
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .converter{
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    overflow:hidden;
+  }
+  .converter-grid{
+    display:grid;
+    grid-template-columns: 1.15fr 0.85fr;
+  }
+  @media (max-width: 880px){
+    .converter-grid{ grid-template-columns: 1fr; }
+  }
+
+  .panel-left{ padding: 34px; border-right: 1px solid var(--border); }
+  .panel-right{ padding: 34px; background: var(--surface); }
+  @media (max-width: 880px){
+    .panel-left{ border-right:none; border-bottom: 1px solid var(--border); }
+  }
+
+  .step-label{
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--green-600);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+    display:block;
+  }
+
+  .dropzone{
+    border: 2px dashed var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 34px 22px;
+    text-align:center;
+    cursor:pointer;
+    transition: border-color .15s ease, background .15s ease;
+    position:relative;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color: var(--green-600);
+    background: var(--green-tint-light);
+  }
+  .dropzone.has-file{ text-align:left; padding: 18px 20px; }
+  .dz-icon{
+    width:46px; height:46px;
+    margin: 0 auto 14px;
+    display:grid; place-items:center;
+    background: #fff;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    color: var(--green-700);
+  }
+  .dz-title{ font-weight:600; margin-bottom: 4px; }
+  .dz-sub{ font-size: 0.85rem; color: var(--text-faint); }
+  .dz-file-row{ display:flex; align-items:center; gap:12px; }
+  .dz-file-icon{
+    width:38px; height:38px; flex:none;
+    display:grid; place-items:center;
+    background: var(--green-tint-light);
+    border-radius: 9px;
+    color: var(--green-700);
+  }
+  .dz-file-name{ font-weight:600; font-size:0.92rem; word-break: break-all; }
+  .dz-file-meta{ font-size: 0.78rem; color: var(--text-faint); font-family: var(--font-mono); }
+  .dz-clear{
+    margin-left:auto; flex:none;
+    background:none; border:1px solid var(--border-strong);
+    color: var(--text-muted); border-radius: 8px;
+    width:28px; height:28px; cursor:pointer;
+    display:grid; place-items:center;
+  }
+  .dz-clear:hover{ background:#fff; color: var(--error); }
+  input[type=file]{ position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .dropzone.has-file input[type=file]{ display:none; }
+
+  .field{ margin-top: 22px; }
+  .field label{
+    display:block;
+    font-size: 0.85rem;
+    font-weight:600;
+    margin-bottom: 8px;
+    color: var(--green-900);
+  }
+  .field .hint{ font-weight:400; color: var(--text-faint); font-size: 0.78rem; margin-left:6px; }
+
+  .seg{
+    display:inline-flex;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    padding: 3px;
+    margin-bottom: 12px;
+  }
+  .seg button{
+    border:none; background:transparent;
+    padding: 7px 16px; border-radius: 999px;
+    font-size: 0.82rem; font-weight:600;
+    color: var(--text-muted); cursor:pointer;
+  }
+  .seg button.active{ background: var(--green-700); color:#fff; }
+
+  .row{ display:grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 500px){ .row{ grid-template-columns: 1fr; } }
+
+  input[type=text], input[type=number]{
+    width:100%;
+    padding: 11px 13px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-size: 0.92rem;
+    font-family: var(--font-mono);
+    background:#fff;
+    color: var(--text);
+    transition: border-color .15s ease;
+  }
+  input[type=text]:focus, input[type=number]:focus{
+    border-color: var(--green-600);
+  }
+  input.invalid{ border-color: var(--error); background: var(--error-bg); }
+
+  .field-error{
+    display:none;
+    align-items:center;
+    gap:6px;
+    color: var(--error);
+    font-size: 0.78rem;
+    margin-top: 6px;
+    font-weight:500;
+  }
+  .field-error.show{ display:flex; }
+
+  .check-row{
+    display:flex; align-items:center; gap:10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+  }
+  .check-row input{ width:17px; height:17px; accent-color: var(--green-700); }
+  .check-row label{ font-size:0.85rem; font-weight:500; margin:0; color: var(--text); }
+  .check-row .sub{ display:block; font-size:0.76rem; color: var(--text-faint); font-weight:400; }
+
+  .btn-primary{
+    width:100%;
+    margin-top: 26px;
+    background: var(--green-700);
+    color:#fff;
+    border:none;
+    padding: 15px 20px;
+    border-radius: var(--radius-sm);
+    font-size: 0.98rem;
+    font-weight:700;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+    box-shadow: var(--shadow-sm);
+  }
+  .btn-primary:hover:not(:disabled){ background: var(--green-800); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+  .btn-primary:disabled{ opacity:0.55; cursor:not-allowed; }
+
+  .btn-secondary{
+    background:#fff;
+    color: var(--green-800);
+    border:1.5px solid var(--border-strong);
+    padding: 11px 18px;
+    border-radius: var(--radius-sm);
+    font-weight:600;
+    font-size: 0.88rem;
+    cursor:pointer;
+    display:inline-flex; align-items:center; gap:8px;
+  }
+  .btn-secondary:hover{ background: var(--surface); }
+
+  .spinner{
+    width:16px; height:16px;
+    border-radius:50%;
+    border: 2.5px solid rgba(255,255,255,0.4);
+    border-top-color:#fff;
+    animation: spin .7s linear infinite;
+    display:none;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+  .btn-primary.loading .spinner{ display:inline-block; }
+  .btn-primary.loading .btn-txt{ display:none; }
+
+  /* right panel: result / status */
+  .result-empty{
+    height:100%;
+    min-height: 320px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    color: var(--text-faint);
+  }
+  .result-empty svg{ margin-bottom:14px; opacity:.7; }
+  .result-empty .t{ font-weight:600; color: var(--text-muted); margin-bottom:4px; }
+  .result-empty .s{ font-size:0.82rem; max-width: 26ch; }
+
+  .result-card{ display:none; }
+  .result-card.show{ display:block; }
+  .preview-frame{
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow:hidden;
+    background:#fff;
+    margin-bottom: 16px;
+  }
+  .preview-frame img{ width:100%; display:block; }
+  .stat-grid{
+    display:grid;
+    grid-template-columns: repeat(2,1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .stat-box{
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+  }
+  .stat-box .n{ font-family: var(--font-mono); font-weight:600; font-size:1.15rem; color: var(--green-800); }
+  .stat-box .l{ font-size:0.72rem; color: var(--text-faint); text-transform:uppercase; letter-spacing:.04em; }
+
+  .alert{
+    display:flex; gap:10px;
+    padding: 13px 15px;
+    border-radius: var(--radius-sm);
+    font-size: 0.86rem;
+    margin-top: 14px;
+  }
+  .alert.error{ background: var(--error-bg); color: var(--error); border:1px solid #f2c6c1; }
+  .alert svg{ flex:none; margin-top:1px; }
+
+  .progress-track{
+    height:6px; border-radius:99px;
+    background: var(--border);
+    overflow:hidden;
+    margin: 18px 0 6px;
+    display:none;
+  }
+  .progress-track.show{ display:block; }
+  .progress-bar{
+    height:100%; width:0%;
+    background: linear-gradient(90deg, var(--green-500), var(--green-700));
+    border-radius:99px;
+    transition: width .3s ease;
+  }
+  .progress-caption{ font-size:0.78rem; color: var(--text-faint); font-family: var(--font-mono); display:none; }
+  .progress-caption.show{ display:block; }
+
+  /* ---------- Pipeline steps ---------- */
+  .steps{
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+  }
+  @media (max-width: 900px){ .steps{ grid-template-columns: repeat(2,1fr); } }
+  @media (max-width: 560px){ .steps{ grid-template-columns: 1fr; } }
+  .step{
+    background:#fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    position:relative;
+  }
+  .step-num{
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--green-tint);
+    font-weight:600;
+    -webkit-text-stroke: 1px var(--green-600);
+    display:block;
+    margin-bottom: 14px;
+  }
+  .step h3{
+    font-family: var(--font-display);
+    font-size: 1.02rem;
+    margin: 0 0 8px;
+    color: var(--green-900);
+  }
+  .step p{ font-size: 0.86rem; color: var(--text-muted); margin:0; }
+
+  /* ---------- Feature grid ---------- */
+  .feat-grid{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  @media (max-width: 900px){ .feat-grid{ grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px){ .feat-grid{ grid-template-columns: 1fr; } }
+  .feat{
+    padding: 22px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .feat .ic{
+    width:38px; height:38px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid var(--border-strong);
+    display:grid; place-items:center;
+    color: var(--green-700);
+    margin-bottom: 14px;
+  }
+  .feat h4{ margin: 0 0 6px; font-size: 0.96rem; color: var(--green-900); }
+  .feat p{ margin:0; font-size: 0.84rem; color: var(--text-muted); }
+
+  /* ---------- Format table ---------- */
+  .formats{
+    width:100%;
+    border-collapse: collapse;
+    background:#fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow:hidden;
+  }
+  .formats th, .formats td{
+    text-align:left;
+    padding: 13px 16px;
+    font-size: 0.86rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .formats th{
+    background: var(--surface);
+    font-size: 0.72rem;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    color: var(--text-faint);
+    font-weight:700;
+  }
+  .formats tr:last-child td{ border-bottom:none; }
+  .pill{
+    display:inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight:700;
+  }
+  .pill.good{ background:#e2f7e9; color: var(--green-700); }
+  .pill.warn{ background:#fff4e0; color:#9a6a12; }
+
+  /* ---------- Footer ---------- */
+  footer{
+    border-top: 1px solid var(--border);
+    padding: 40px 0 30px;
+    background: var(--surface);
+  }
+  .foot-grid{
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:20px;
+    font-size: 0.82rem; color: var(--text-faint);
+  }
+  .foot-grid .brand{ font-size: 1rem; margin-bottom: 6px; }
+  .foot-stack{ font-family: var(--font-mono); font-size: 0.76rem; }
+
+  .visually-hidden{
+    position:absolute; width:1px; height:1px;
+    overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a href="#top" class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="4.3" stroke="currentColor" stroke-width="1.8"/></svg>
+      </span>
+      CAD Convert Pro
+    </a>
+    <nav class="navlinks">
+      <a href="#convert">Converter</a>
+      <a href="#pipeline">How it works</a>
+      <a href="#formats">Supported formats</a>
+      <a href="#convert" class="nav-cta">Start converting</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ================= HERO ================= -->
+  <section class="hero">
+    <div class="blueprint-grid" aria-hidden="true"></div>
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow"><span class="dot"></span> Sketch, scan or PDF → scaled DXF</span>
+        <h1>Turn drawings into <span class="accent">real CAD geometry</span>, automatically.</h1>
+        <p class="lede">
+          Upload a floor-plan photo, hand sketch or PDF drawing. CAD Convert Pro detects walls,
+          openings and dimensions, applies your drawing scale, and hands back a clean,
+          layered DXF file ready for AutoCAD, BricsCAD or LibreCAD.
+        </p>
+        <div style="display:flex; gap:14px; flex-wrap:wrap;">
+          <a href="#convert" class="btn-primary" style="width:auto; text-decoration:none;">
+            <span class="btn-txt">Convert a drawing</span>
+          </a>
+          <a href="#pipeline" class="btn-secondary" style="text-decoration:none;">See the pipeline</a>
+        </div>
+        <div class="hero-stats">
+          <div><div class="num">PNG · JPG · PDF</div><div class="lbl">Accepted inputs</div></div>
+          <div><div class="num">DXF R2010</div><div class="lbl">Output format</div></div>
+          <div><div class="num">6 layers</div><div class="lbl">Walls, openings, text…</div></div>
+        </div>
+      </div>
+
+      <div aria-hidden="true">
+        <svg class="plan-svg" viewBox="0 0 460 360" fill="none">
+          <rect x="8" y="8" width="444" height="344" rx="14" fill="#ffffff" stroke="#d7efe0"/>
+          <g stroke="#1e7a46" stroke-width="3.5" stroke-linecap="round">
+            <path class="draw" d="M40 60 H340" />
+            <path class="draw d2" d="M40 60 V300" />
+            <path class="draw d3" d="M40 300 H340" />
+            <path class="draw" d="M340 60 V300" />
+            <path class="draw d2" d="M190 60 V300" />
+            <path class="draw d3" d="M40 190 H190" />
+          </g>
+          <g stroke="#37b06a" stroke-width="2.5" stroke-dasharray="6 5" class="pulse">
+            <path d="M230 60 v40" />
+            <path d="M400 130 h40" />
+          </g>
+          <circle class="pulse" cx="270" cy="230" r="26" stroke="#c07f1e" stroke-width="2.5" fill="none"/>
+          <g fill="#5b7568" font-family="JetBrains Mono, monospace" font-size="10">
+            <text x="55" y="52">WALLS</text>
+            <text x="345" y="120">OPENINGS</text>
+            <text x="245" y="270">Ø 2400</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CONVERTER ================= -->
+  <section id="convert">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Step 01 · Convert</p>
+        <h2>Upload, set your scale, export DXF</h2>
+        <p>Every conversion runs through geometry detection, scale correction and layer
+          assignment before it reaches your download.</p>
+      </div>
+
+      <form class="converter" id="convert-form" novalidate>
+        <div class="converter-grid">
+
+          <!-- LEFT: inputs -->
+          <div class="panel-left">
+
+            <span class="step-label">01 · Drawing file</span>
+            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-describedby="file-help">
+              <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.webp,.pdf" aria-label="Upload drawing file" />
+              <div id="dz-empty">
+                <div class="dz-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 16V4M12 4L7 9M12 4l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </div>
+                <div class="dz-title">Drag &amp; drop, or click to browse</div>
+                <div class="dz-sub" id="file-help">PNG, JPG or PDF · up to 20&nbsp;MB</div>
+              </div>
+              <div id="dz-filled" style="display:none;">
+                <div class="dz-file-row">
+                  <div class="dz-file-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" stroke="currentColor" stroke-width="1.6"/><path d="M14 2v6h6" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </div>
+                  <div style="min-width:0;">
+                    <div class="dz-file-name" id="dz-file-name">—</div>
+                    <div class="dz-file-meta" id="dz-file-meta">—</div>
+                  </div>
+                  <button type="button" class="dz-clear" id="dz-clear" aria-label="Remove file">✕</button>
+                </div>
+              </div>
+            </div>
+            <div class="field-error" id="err-file">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span id="err-file-text">Please choose a PNG, JPG or PDF under 20 MB.</span>
+            </div>
+
+            <div class="field">
+              <label for="ratio-input">Drawing scale <span class="hint">how paper units map to real-world units</span></label>
+              <div class="seg" role="tablist" aria-label="Scale entry mode">
+                <button type="button" class="active" data-mode="ratio" role="tab" aria-selected="true">Scale ratio</button>
+                <button type="button" data-mode="direct" role="tab" aria-selected="false">mm per pixel</button>
+              </div>
+
+              <div id="mode-ratio">
+                <input type="text" id="ratio-input" placeholder="1:100" value="1:100" inputmode="text" autocomplete="off" />
+                <div class="field-error" id="err-ratio">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  <span id="err-ratio-text">Enter a ratio like 1:50 or 1:100.</span>
+                </div>
+              </div>
+
+              <div id="mode-direct" style="display:none;">
+                <input type="number" id="direct-input" placeholder="e.g. 5.0" min="0.0001" step="0.0001" />
+                <div class="field-error" id="err-direct">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  <span id="err-direct-text">Enter a positive number of millimetres per pixel.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label style="margin-bottom:10px;">Detection options</label>
+              <div class="check-row">
+                <input type="checkbox" id="detect-circles" checked />
+                <label for="detect-circles">Detect circular openings
+                  <span class="sub">Columns, round windows, fixtures — via Hough circle detection</span>
+                </label>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary" id="submit-btn">
+              <span class="spinner" aria-hidden="true"></span>
+              <span class="btn-txt">Convert to DXF</span>
+            </button>
+
+            <div class="progress-track" id="progress-track"><div class="progress-bar" id="progress-bar"></div></div>
+            <div class="progress-caption" id="progress-caption">Extracting vector geometry…</div>
+          </div>
+
+          <!-- RIGHT: result -->
+          <div class="panel-right">
+            <span class="step-label">02 · Result</span>
+
+            <div class="result-empty" id="result-empty">
+              <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#b9e4c8"><rect x="3" y="3" width="18" height="18" rx="3" stroke-width="1.6"/><path d="M8 15l3-4 2 2 3-5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div class="t">No conversion yet</div>
+              <div class="s">Your detected geometry preview and DXF download will appear here.</div>
+            </div>
+
+            <div class="result-card" id="result-card">
+              <div class="preview-frame">
+                <img id="preview-img" alt="Detected geometry preview overlaid on the source drawing" />
+              </div>
+              <div class="stat-grid">
+                <div class="stat-box"><div class="n" id="stat-lines">0</div><div class="l">Lines / walls</div></div>
+                <div class="stat-box"><div class="n" id="stat-circles">0</div><div class="l">Circles / openings</div></div>
+              </div>
+              <a href="#" class="btn-primary" id="download-btn" style="text-decoration:none;">
+                <span class="btn-txt">↓ Download DXF file</span>
+              </a>
+            </div>
+
+            <div class="alert error" id="server-error" style="display:none;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <span id="server-error-text">Something went wrong.</span>
+            </div>
+          </div>
+
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= PIPELINE ================= -->
+  <section id="pipeline">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Under the hood</p>
+        <h2>A genuine four-stage pipeline</h2>
+        <p>Every upload runs through the same sequence, in this order — each stage depends on the last.</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <span class="step-num">01</span>
+          <h3>Preprocess</h3>
+          <p>Grayscale, denoise, CLAHE contrast and edge detection prepare the image or rasterised PDF page for reliable geometry detection.</p>
+        </div>
+        <div class="step">
+          <span class="step-num">02</span>
+          <h3>Detect geometry</h3>
+          <p>Hough transforms find straight lines and circles; vector PDFs skip straight to native line/rect extraction for perfect fidelity.</p>
+        </div>
+        <div class="step">
+          <span class="step-num">03</span>
+          <h3>Apply scale</h3>
+          <p>Your drawing ratio (e.g. 1:100) or direct mm-per-pixel value converts pixel coordinates into real-world millimetres.</p>
+        </div>
+        <div class="step">
+          <span class="step-num">04</span>
+          <h3>Write DXF</h3>
+          <p>Geometry is written into layered, coloured DXF (R2010) via ezdxf — ready to open in any CAD package.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FEATURES ================= -->
+  <section style="background:var(--surface); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Built for real drawings</p>
+        <h2>What the converter handles</h2>
+      </div>
+      <div class="feat-grid">
+        <div class="feat">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 4h16v16H4z" stroke="currentColor" stroke-width="1.6"/><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="1.6"/></svg></div>
+          <h4>Vector-native PDFs</h4>
+          <p>PDFs exported straight from CAD keep their exact line and rectangle geometry — no rasterisation, no accuracy loss.</p>
+        </div>
+        <div class="feat">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="1.6"/></svg></div>
+          <h4>Scanned &amp; photographed plans</h4>
+          <p>Photos of paper drawings run through deskewing, denoising and adaptive contrast before detection.</p>
+        </div>
+        <div class="feat">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 17l6-6 4 4 8-8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <h4>Layered, colour-coded output</h4>
+          <p>Walls, openings and annotations land on separate DXF layers with sensible default colours and lineweights.</p>
+        </div>
+        <div class="feat">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="3" width="7" height="7" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="14" width="7" height="7" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="14" width="7" height="7" stroke="currentColor" stroke-width="1.6"/></svg></div>
+          <h4>Circular opening detection</h4>
+          <p>Columns, round fixtures and windows are picked up via Hough circle detection and placed on their own layer.</p>
+        </div>
+        <div class="feat">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+          <h4>Scale-accurate output</h4>
+          <p>Enter a drawing ratio or a direct mm-per-pixel value — every coordinate is converted before it's written.</p>
+        </div>
+        <div class="feat">
+          <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/></svg></div>
+          <h4>Validated end to end</h4>
+          <p>File type, file size and scale format are checked client-side and re-checked on the server before processing.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FORMATS ================= -->
+  <section id="formats">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Honest expectations</p>
+        <h2>Supported inputs &amp; accuracy</h2>
+        <p>Not every drawing behaves the same way — here's what to expect before you upload.</p>
+      </div>
+      <table class="formats">
+        <thead>
+          <tr><th>Input</th><th>Path</th><th>Expected accuracy</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>PDF exported from CAD software</td><td>Native vector extraction</td><td><span class="pill good">High</span></td></tr>
+          <tr><td>PDF printed from CAD (vector preserved)</td><td>Native vector extraction</td><td><span class="pill good">Good</span></td></tr>
+          <tr><td>Scanned floor plan (PDF or image)</td><td>Raster detection pipeline</td><td><span class="pill good">Good</span></td></tr>
+          <tr><td>Clean digital sketch (PNG / JPG)</td><td>Raster detection pipeline</td><td><span class="pill good">High</span></td></tr>
+          <tr><td>Photo of a paper drawing</td><td>Raster detection pipeline</td><td><span class="pill good">Good</span></td></tr>
+          <tr><td>Rough napkin sketch / curved organic shapes</td><td>Raster detection pipeline</td><td><span class="pill warn">Fair</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap foot-grid">
+    <div>
+      <div class="brand" style="color:var(--green-900); font-family:var(--font-display); font-weight:700;">CAD Convert Pro</div>
+      <div>Image &amp; PDF → scale-accurate DXF, running on your own machine.</div>
+    </div>
+    <div class="foot-stack">
+      OpenCV · ezdxf · PyMuPDF · pdfplumber · FastAPI
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  // ================================================================
+  // >>> DEPLOYMENT CONFIG — EDIT THIS LINE BEFORE UPLOADING TO NETLIFY <<<
+  // Replace the fallback URL with your deployed Render backend URL,
+  // e.g. "https://cadconvert-api.onrender.com" (no trailing slash).
+  // Locally, leave it as-is to use http://localhost:8000.
+  // ================================================================
+  const API_BASE = window.CADCONVERT_API_BASE || "http://localhost:8000";
+  const MAX_MB = 20;
+  const ALLOWED_EXT = ["png","jpg","jpeg","webp","pdf"];
+  const ALLOWED_MIME = ["image/png","image/jpeg","image/jpg","image/webp","application/pdf"];
+
+  // ---------------- Elements ----------------
+  const form = document.getElementById("convert-form");
+  const dropzone = document.getElementById("dropzone");
+  const fileInput = document.getElementById("file-input");
+  const dzEmpty = document.getElementById("dz-empty");
+  const dzFilled = document.getElementById("dz-filled");
+  const dzFileName = document.getElementById("dz-file-name");
+  const dzFileMeta = document.getElementById("dz-file-meta");
+  const dzClear = document.getElementById("dz-clear");
+  const errFile = document.getElementById("err-file");
+  const errFileText = document.getElementById("err-file-text");
+
+  const segButtons = document.querySelectorAll(".seg button");
+  const modeRatio = document.getElementById("mode-ratio");
+  const modeDirect = document.getElementById("mode-direct");
+  const ratioInput = document.getElementById("ratio-input");
+  const directInput = document.getElementById("direct-input");
+  const errRatio = document.getElementById("err-ratio");
+  const errDirect = document.getElementById("err-direct");
+
+  const submitBtn = document.getElementById("submit-btn");
+  const progressTrack = document.getElementById("progress-track");
+  const progressBar = document.getElementById("progress-bar");
+  const progressCaption = document.getElementById("progress-caption");
+
+  const resultEmpty = document.getElementById("result-empty");
+  const resultCard = document.getElementById("result-card");
+  const previewImg = document.getElementById("preview-img");
+  const statLines = document.getElementById("stat-lines");
+  const statCircles = document.getElementById("stat-circles");
+  const downloadBtn = document.getElementById("download-btn");
+  const serverError = document.getElementById("server-error");
+  const serverErrorText = document.getElementById("server-error-text");
+
+  let scaleMode = "ratio";
+  let selectedFile = null;
+
+  // ---------------- Scale mode toggle ----------------
+  segButtons.forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      segButtons.forEach(b=>{ b.classList.remove("active"); b.setAttribute("aria-selected","false"); });
+      btn.classList.add("active"); btn.setAttribute("aria-selected","true");
+      scaleMode = btn.dataset.mode;
+      modeRatio.style.display = scaleMode === "ratio" ? "block" : "none";
+      modeDirect.style.display = scaleMode === "direct" ? "block" : "none";
+      clearFieldError(errRatio); clearFieldError(errDirect);
+    });
+  });
+
+  // ---------------- Dropzone interactions ----------------
+  dropzone.addEventListener("click", (e)=>{ if(!dropzone.classList.contains("has-file")) fileInput.click(); });
+  dropzone.addEventListener("keydown", (e)=>{
+    if((e.key === "Enter" || e.key === " ") && !dropzone.classList.contains("has-file")){
+      e.preventDefault(); fileInput.click();
+    }
+  });
+  ["dragenter","dragover"].forEach(evt=>{
+    dropzone.addEventListener(evt, (e)=>{ e.preventDefault(); dropzone.classList.add("drag"); });
+  });
+  ["dragleave","drop"].forEach(evt=>{
+    dropzone.addEventListener(evt, (e)=>{ e.preventDefault(); dropzone.classList.remove("drag"); });
+  });
+  dropzone.addEventListener("drop", (e)=>{
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if(f) setFile(f);
+  });
+  fileInput.addEventListener("change", ()=>{
+    if(fileInput.files[0]) setFile(fileInput.files[0]);
+  });
+  dzClear.addEventListener("click", (e)=>{
+    e.stopPropagation();
+    selectedFile = null;
+    fileInput.value = "";
+    dropzone.classList.remove("has-file");
+    dzEmpty.style.display = "block";
+    dzFilled.style.display = "none";
+  });
+
+  function humanSize(bytes){
+    if(bytes < 1024) return bytes + " B";
+    if(bytes < 1024*1024) return (bytes/1024).toFixed(1) + " KB";
+    return (bytes/(1024*1024)).toFixed(2) + " MB";
+  }
+
+  function setFile(f){
+    clearFieldError(errFile);
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    const validType = ALLOWED_EXT.includes(ext) &&
+      (ALLOWED_MIME.includes(f.type) || f.type === "" /* some OS omit mime for pdf */);
+    if(!validType){
+      showFieldError(errFile, errFileText, `"${f.name}" isn't a supported type. Use PNG, JPG, WEBP or PDF.`);
+      return;
+    }
+    if(f.size > MAX_MB*1024*1024){
+      showFieldError(errFile, errFileText, `That file is ${humanSize(f.size)} — the limit is ${MAX_MB} MB.`);
+      return;
+    }
+    if(f.size === 0){
+      showFieldError(errFile, errFileText, "That file appears to be empty.");
+      return;
+    }
+    selectedFile = f;
+    dzFileName.textContent = f.name;
+    dzFileMeta.textContent = `${ext.toUpperCase()} · ${humanSize(f.size)}`;
+    dropzone.classList.add("has-file");
+    dzEmpty.style.display = "none";
+    dzFilled.style.display = "block";
+  }
+
+  // ---------------- Field error helpers ----------------
+  function showFieldError(box, textEl, msg){
+    if(textEl && msg) textEl.textContent = msg;
+    box.classList.add("show");
+  }
+  function clearFieldError(box){ box.classList.remove("show"); }
+
+  const RATIO_RE = /^\s*\d+(\.\d+)?\s*:\s*\d+(\.\d+)?\s*$/;
+
+  function validateScale(){
+    if(scaleMode === "ratio"){
+      const v = ratioInput.value.trim();
+      if(!RATIO_RE.test(v)){
+        showFieldError(errRatio, document.getElementById("err-ratio-text"), "Enter a ratio like 1:50 or 1:100.");
+        ratioInput.classList.add("invalid");
+        return null;
+      }
+      const [l,r] = v.split(":").map(parseFloat);
+      if(l<=0 || r<=0){
+        showFieldError(errRatio, document.getElementById("err-ratio-text"), "Both numbers must be greater than zero.");
+        ratioInput.classList.add("invalid");
+        return null;
+      }
+      clearFieldError(errRatio); ratioInput.classList.remove("invalid");
+      return { drawing_scale: v, scale_value: 1.0 };
+    } else {
+      const v = parseFloat(directInput.value);
+      if(isNaN(v) || v <= 0){
+        showFieldError(errDirect, document.getElementById("err-direct-text"), "Enter a positive number of millimetres per pixel.");
+        directInput.classList.add("invalid");
+        return null;
+      }
+      clearFieldError(errDirect); directInput.classList.remove("invalid");
+      return { drawing_scale: null, scale_value: v };
+    }
+  }
+
+  ratioInput.addEventListener("input", ()=>{ clearFieldError(errRatio); ratioInput.classList.remove("invalid"); });
+  directInput.addEventListener("input", ()=>{ clearFieldError(errDirect); directInput.classList.remove("invalid"); });
+
+  // ---------------- Submit ----------------
+  form.addEventListener("submit", async (e)=>{
+    e.preventDefault();
+    serverError.style.display = "none";
+
+    let valid = true;
+    if(!selectedFile){
+      showFieldError(errFile, errFileText, "Choose a drawing file to convert.");
+      valid = false;
+    }
+    const scaleData = validateScale();
+    if(!scaleData) valid = false;
+    if(!valid) return;
+
+    const fd = new FormData();
+    fd.append("file", selectedFile);
+    fd.append("scale_mode", scaleMode);
+    fd.append("scale_value", scaleData.scale_value);
+    if(scaleData.drawing_scale) fd.append("drawing_scale", scaleData.drawing_scale);
+    fd.append("detect_circles", document.getElementById("detect-circles").checked);
+
+    setLoading(true);
+    animateProgress();
+
+    try{
+      const res = await fetch(`${API_BASE}/api/convert`, { method:"POST", body:fd });
+      const data = await res.json().catch(()=>null);
+      if(!res.ok){
+        const msg = (data && (data.detail || data.message)) || `Server responded with ${res.status}.`;
+        throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+      }
+      showResult(data);
+    }catch(err){
+      serverErrorText.textContent = err.message.includes("Failed to fetch")
+        ? "Couldn't reach the conversion server. Is the backend running? See README."
+        : err.message;
+      serverError.style.display = "flex";
+      resultCard.classList.remove("show");
+      resultEmpty.style.display = "flex";
+    }finally{
+      setLoading(false);
+      finishProgress();
+    }
+  });
+
+  function setLoading(isLoading){
+    submitBtn.disabled = isLoading;
+    submitBtn.classList.toggle("loading", isLoading);
+  }
+
+  let progressTimer = null;
+  let wakeupTimer = null;
+  function animateProgress(){
+    progressTrack.classList.add("show");
+    progressCaption.classList.add("show");
+    const captions = ["Preprocessing image…","Detecting lines & circles…","Applying drawing scale…","Writing DXF layers…"];
+    let pct = 0, ci = 0;
+    progressBar.style.width = "6%";
+    progressTimer = setInterval(()=>{
+      pct = Math.min(pct + Math.random()*14 + 6, 92);
+      progressBar.style.width = pct + "%";
+      if(ci < captions.length && pct > (ci+1)*22){
+        progressCaption.textContent = captions[ci]; ci++;
+      }
+    }, 260);
+    // Free-tier backends (e.g. Render) sleep after inactivity and can take
+    // up to a minute to wake on the first request — say so instead of
+    // leaving the person guessing why nothing has happened yet.
+    wakeupTimer = setTimeout(()=>{
+      progressCaption.textContent = "Still working — if the server was asleep (free hosting tier), this first request can take up to a minute…";
+    }, 6000);
+  }
+  function finishProgress(){
+    clearInterval(progressTimer);
+    clearTimeout(wakeupTimer);
+    progressBar.style.width = "100%";
+    setTimeout(()=>{
+      progressTrack.classList.remove("show");
+      progressCaption.classList.remove("show");
+      progressBar.style.width = "0%";
+    }, 500);
+  }
+
+  function showResult(data){
+    resultEmpty.style.display = "none";
+    resultCard.classList.add("show");
+    previewImg.src = `${API_BASE}${data.preview_url}?t=${Date.now()}`;
+    statLines.textContent = (data.stats && data.stats.lines) ?? 0;
+    statCircles.textContent = (data.stats && data.stats.circles) ?? 0;
+    downloadBtn.href = `${API_BASE}${data.download_url}`;
+    downloadBtn.setAttribute("download", `cadconvert-${data.job_id}.dxf`);
+  }
+
+})();
+</script>
+
+</body>
+</html>
