@@ -8,3 +8,4 @@ pymupdf>=1.24
 pdfplumber>=0.11
 pillow>=10.0
 pydantic>=2.6
+pytesseract>=0.3.10

@@ -23,6 +23,7 @@ import numpy as np
 import ezdxf
 import pymupdf as fitz
 import pdfplumber
+import pytesseract
 from PIL import Image
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -82,7 +83,7 @@ class ConversionRequest(BaseModel):
     scale_value: float = Field(1.0, gt=0, description="mm per pixel/point, or drawing scale denominator")
     drawing_scale: Optional[str] = Field(None, description="e.g. 1:100")
     detect_circles: bool = True
-    detect_text: bool = False
+    detect_text: bool = True
     output_format: Literal["dxf"] = "dxf"
 
     @field_validator("drawing_scale")
@@ -224,6 +225,7 @@ def build_dxf_from_geometry(
     circles: np.ndarray,
     scale: float,
     out_path: Path,
+    ocr_words: Optional[list] = None,
 ) -> dict:
     doc = ezdxf.new("R2010")
     msp = doc.modelspace()
@@ -249,8 +251,61 @@ def build_dxf_from_geometry(
         )
         circle_count += 1
 
+    text_count = 0
+    for w in (ocr_words or []):
+        # anchor at the bottom-left of the detected word's bounding box,
+        # using the same pixel->DXF flip as every other raster entity
+        baseline_x = float(w["x"]) * scale
+        baseline_y = -float(w["y"] + w["h"]) * scale
+        text_height = max(float(w["h"]), 6.0) * scale * 0.85
+        entity = msp.add_text(
+            w["text"],
+            dxfattribs={"layer": "ANNOTATIONS", "height": text_height},
+        )
+        entity.set_placement((baseline_x, baseline_y))
+        text_count += 1
+
     doc.saveas(str(out_path))
-    return {"lines": line_count, "circles": circle_count}
+    return {"lines": line_count, "circles": circle_count, "text": text_count}
+
+
+def ocr_extract_text(gray: np.ndarray, min_confidence: int = 55) -> list:
+    """Detect legible text/dimension labels via Tesseract OCR.
+
+    Returns pixel-space bounding boxes (top-left x, y, w, h) plus the
+    recognized text, filtered to a confidence floor so noise from
+    line-work and symbols (which OCR sometimes misreads as punctuation)
+    doesn't pollute the DXF with garbage annotations.
+    """
+    try:
+        data = pytesseract.image_to_data(gray, output_type=pytesseract.Output.DICT)
+    except pytesseract.TesseractNotFoundError:
+        logger.warning("Tesseract binary not found — skipping OCR text extraction.")
+        return []
+    except Exception:
+        logger.exception("OCR failed; continuing without text extraction.")
+        return []
+
+    words = []
+    for i, txt in enumerate(data.get("text", [])):
+        txt = txt.strip()
+        if not txt:
+            continue
+        try:
+            conf = int(float(data["conf"][i]))
+        except (ValueError, TypeError):
+            conf = -1
+        if conf < min_confidence:
+            continue
+        words.append({
+            "text": txt,
+            "x": data["left"][i],
+            "y": data["top"][i],
+            "w": data["width"][i],
+            "h": data["height"][i],
+            "confidence": conf,
+        })
+    return words
 
 
 def render_preview(img: np.ndarray, lines: np.ndarray, circles: np.ndarray, out_path: Path) -> None:
@@ -376,6 +431,7 @@ async def convert(
     scale_value: float = Form(1.0),
     drawing_scale: Optional[str] = Form(None),
     detect_circles: bool = Form(True),
+    detect_text: bool = Form(True),
 ):
     # ---- validate request payload ----
     try:
@@ -384,6 +440,7 @@ async def convert(
             scale_value=scale_value,
             drawing_scale=drawing_scale,
             detect_circles=detect_circles,
+            detect_text=detect_text,
         )
     except Exception as e:
         raise HTTPException(status_code=422, detail=str(e))
@@ -414,7 +471,8 @@ async def convert(
                 gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
                 lines = detect_lines(edges)
                 circles = detect_circles_hough(gray) if req.detect_circles else np.empty((0, 3))
-                stats = build_dxf_from_geometry(lines, circles, scale, out_dxf)
+                ocr_words = ocr_extract_text(gray) if req.detect_text else []
+                stats = build_dxf_from_geometry(lines, circles, scale, out_dxf, ocr_words=ocr_words)
                 render_preview(img, lines, circles, preview_png)
         else:
             file_bytes = np.frombuffer(saved_path.read_bytes(), dtype=np.uint8)
@@ -425,7 +483,8 @@ async def convert(
             gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
             lines = detect_lines(edges)
             circles = detect_circles_hough(gray) if req.detect_circles else np.empty((0, 3))
-            stats = build_dxf_from_geometry(lines, circles, scale, out_dxf)
+            ocr_words = ocr_extract_text(gray) if req.detect_text else []
+            stats = build_dxf_from_geometry(lines, circles, scale, out_dxf, ocr_words=ocr_words)
             render_preview(img, lines, circles, preview_png)
 
     except HTTPException:
